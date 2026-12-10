@@ -8,17 +8,32 @@ import {
 import { HttpStatus } from "../../../shared/enums/HTTP.status.code";
 import { AppError } from "../../../shared/errors/AppError";
 import type { IEvent } from "../../../shared/interfaces/iEvent";
+import type { IEventPhoto } from "../../../shared/interfaces/IEventPhoto";
+import { uploadToCloudinary } from "../../../shared/config/cloudinary";
 import type { IBookingRepository } from "../../booking/interfaces/IBookingRepository";
 import type { IPaymentRepository } from "../../payment/interfaces/IPaymentRepository";
 import type { CreateEventDTO, UpdateEventDTO } from "../dtos/createEventDto";
+import type { IAiFaceClient } from "../interfaces/IAiFaceClient";
+import type { IEventPhotoRepository } from "../interfaces/IEventPhotoRepository";
 import type { IEventRepository } from "../interfaces/IEventRepository";
-import type { IEventService } from "../interfaces/IEventService";
+import type {
+  CreateEventPhotoUploadInput,
+  EventPhotoUploadUrl,
+  GuestPhotoMatch,
+  GuestPhotoSearchResult,
+  IEventService,
+} from "../interfaces/IEventService";
+import type { IR2StorageService } from "../../../shared/services/R2StorageService";
+import { Types } from "mongoose";
 
 export class EventService implements IEventService {
   constructor(
     private readonly _eventRepository: IEventRepository,
     private readonly _bookingRepository: IBookingRepository,
-    private readonly _paymentRepository: IPaymentRepository
+    private readonly _paymentRepository: IPaymentRepository,
+    private readonly _eventPhotoRepository: IEventPhotoRepository,
+    private readonly _aiFaceClient: IAiFaceClient,
+    private readonly _r2StorageService : IR2StorageService
   ) {}
 
   async createEvent(
@@ -212,5 +227,189 @@ export class EventService implements IEventService {
     });
 
     return qrCode;
+  }
+
+  async createEventPhotoUpload(
+    eventId: string,
+    photographerId: string,
+    input: CreateEventPhotoUploadInput
+  ): Promise<EventPhotoUploadUrl> {
+    // 1. Validate input
+    if (
+      !input.originalFilename?.trim() ||
+      !input.mimeType ||
+      !input.fileSize ||
+      input.fileSize <= 0
+    ) {
+      throw new AppError(
+        HttpStatus.BAD_REQUEST,
+        "Invalid event photo upload details"
+      );
+    }
+  
+    // 2. Verify event ownership
+    const event = await this.getEventById(eventId, photographerId);
+  
+    const resolvedEventId = event._id!.toString();
+  
+    // 3. Generate a MongoDB ID before creating the R2 object key
+    const photoId = new Types.ObjectId();
+  
+    // 4. Generate the R2 presigned URL
+    const upload = await this._r2StorageService.createEventUploadUrl({
+      eventId: resolvedEventId,
+      photoId: photoId.toString(),
+      contentType: input.mimeType,
+      size: input.fileSize,
+    });
+  
+    // 5. Create the photo record
+    await this._eventPhotoRepository.create({
+      _id: photoId,
+      eventId: event._id!,
+      photographerId: event.photographerId,
+      storageKey: upload.key,
+      originalFilename: input.originalFilename.trim(),
+      mimeType: input.mimeType,
+      fileSize: input.fileSize,
+      faceCount: 0,
+      uploadStatus: "PENDING",
+      processingStatus: "PENDING",
+    });
+  
+    // 6. Return upload details to the frontend
+    return {
+      photoId: photoId.toString(),
+      storageKey: upload.key,
+      uploadUrl: upload.uploadUrl,
+      expiresIn: upload.expiresIn,
+    };
+  }
+
+  async completeEventPhotoUpload(
+    eventId: string,
+    photographerId: string,
+    photoId: string
+  ): Promise<IEventPhoto> {
+    // 1. Verify event ownership
+    const event = await this.getEventById(eventId, photographerId);
+  
+    // 2. Validate photo ID
+    if (!Types.ObjectId.isValid(photoId)) {
+      throw new AppError(
+        HttpStatus.BAD_REQUEST,
+        "Invalid photo ID"
+      );
+    }
+  
+    // 3. Retrieve the photo record
+    const photo = await this._eventPhotoRepository.findById(photoId);
+  
+    if (!photo) {
+      throw new AppError(
+        HttpStatus.NOT_FOUND,
+        "Event photo not found"
+      );
+    }
+  
+    // 4. Ensure this photo belongs to the requested event
+    if (
+      photo.eventId.toString() !== event._id!.toString() ||
+      photo.photographerId.toString() !== photographerId
+    ) {
+      throw new AppError(
+        HttpStatus.FORBIDDEN,
+        AUTH_MESSAGES.UNAUTHORIZED
+      );
+    }
+  
+    // 5. Make completion idempotent
+    if (photo.uploadStatus === "UPLOADED") {
+      return photo;
+    }
+  
+    // 6. Verify the object actually exists in R2
+    const verifiedObject = await this._r2StorageService.verifyEventObject(
+      event._id!.toString(),
+      photoId,
+      photo.fileSize
+    );
+  
+    // 7. Verify the uploaded object's size
+    if (verifiedObject.size !== photo.fileSize) {
+      throw new AppError(
+        HttpStatus.BAD_REQUEST,
+        "Uploaded file size does not match the expected size"
+      );
+    }
+  
+    // 8. Mark the photo as uploaded
+    const updatedPhoto =
+      await this._eventPhotoRepository.updateUploadStatus(
+        photoId,
+        "UPLOADED"
+      );
+  
+    if (!updatedPhoto) {
+      throw new AppError(
+        HttpStatus.INTERNAL_SERVER_ERROR,
+        "Unable to complete event photo upload"
+      );
+    }
+  
+    return updatedPhoto;
+  }
+
+  async getEventPhotos(
+    eventId: string,
+    photographerId: string
+  ): Promise<IEventPhoto[]> {
+    const event = await this.getEventById(eventId, photographerId);
+    return await this._eventPhotoRepository.findByEventId(event._id!.toString());
+  }
+
+  async getPublicEventPhotos(publicId: string): Promise<IEventPhoto[]> {
+    const event = await this.getPublicEvent(publicId);
+    return await this._eventPhotoRepository.findByEventId(event._id!.toString());
+  }
+
+  async findGuestPhotos(
+    publicId: string,
+    file: Express.Multer.File
+  ): Promise<GuestPhotoSearchResult> {
+    if (!file) {
+      throw new AppError(HttpStatus.BAD_REQUEST, EVENT_MESSAGES.SELFIE_REQUIRED);
+    }
+
+    const event = await this.getPublicEvent(publicId);
+    const resolvedEventId = event._id!.toString();
+
+    const searchResponse = await this._aiFaceClient.searchGuestSelfie(
+      resolvedEventId,
+      file.buffer,
+      file.mimetype,
+      file.originalname
+    );
+
+    const matchedIds = searchResponse.matches.map((m) => m.photo_id);
+    const photos = await this._eventPhotoRepository.findByIds(matchedIds);
+    const photoMap = new Map(photos.map((p) => [p._id!.toString(), p]));
+
+    const matches: GuestPhotoMatch[] = [];
+    for (const match of searchResponse.matches) {
+      const photo = photoMap.get(match.photo_id);
+      if (photo) {
+        matches.push({
+          photo,
+          similarity: match.similarity,
+        });
+      }
+    }
+
+    return {
+      eventId: resolvedEventId,
+      totalMatches: matches.length,
+      matches,
+    };
   }
 }

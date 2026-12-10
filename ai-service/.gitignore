@@ -1,0 +1,33 @@
+# Python virtual environments
+venv/
+.venv/
+env/
+
+# Bytecode & caches
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+
+# Environment variables
+.env
+.env.*
+!.env.example
+
+# ML Models & archives
+*.onnx
+*.onnx.tar.xz
+*.tar.xz
+*.pt
+*.pth
+*.h5
+
+# Runtime FAISS indexes & debug artifacts
+face_indexes/
+*.npy
+cropped_face_*.jpg
+aligned_face_*.jpg
+face_*_aligned.jpg
+
+# OS
+.DS_Store

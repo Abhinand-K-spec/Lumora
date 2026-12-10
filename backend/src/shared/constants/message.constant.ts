@@ -198,7 +198,13 @@ export const EVENT_MESSAGES = {
   EVENTS_FETCHED :  "Events fetched successfully.",
   ID_REQUIRED : "Event ID is required.",
   PUBLIC_EVENT_FETCHED : "Public event fetched successfully.",
-  EVENT_UPDATED : "Event updated successfully."
+  EVENT_UPDATED : "Event updated successfully.",
+  PHOTOS_UPLOADED : "Event photos uploaded successfully.",
+  PHOTOS_FETCHED : "Event photos fetched successfully.",
+  PHOTO_REQUIRED : "At least one image file is required.",
+  SELFIE_REQUIRED : "Please upload a selfie image.",
+  GUEST_SEARCH_COMPLETED : "Matching photos found successfully.",
+  AI_SERVICE_UNAVAILABLE : "Face matching service is temporarily unavailable."
 }
 
 export const AVAILABILITY_MESSAGES = {

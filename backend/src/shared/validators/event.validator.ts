@@ -14,6 +14,12 @@ export const createEventSchema = z.object({
     .optional(),
 });
 
+export const createEventPhotoUploadSchema = z.object({
+  originalFilename: z.string().trim().min(1, "Original filename is required"),
+  mimeType: z.enum(["image/jpeg", "image/png", "image/webp"]),
+  fileSize: z.number().int().positive("File size must be greater than 0"),
+});
+
 export const updateEventSchema = z
   .object({
     name: z

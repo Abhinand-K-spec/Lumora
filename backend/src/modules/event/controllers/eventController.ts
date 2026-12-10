@@ -180,7 +180,112 @@ export class EventController {
       "Content-Type": "image/png",
       "Content-Disposition": 'inline; filename="event-qr.png"',
     });
-  
+
     res.send(qrCode);
+  }
+
+  async createEventPhotoUpload(req: Request, res: Response): Promise<void> {
+    const photographerId = req.user?.id;
+    const eventId = req.params.eventId?.toString();
+
+    if (!photographerId) {
+      throw new AppError(HttpStatus.UNAUTHORIZED, AUTH_MESSAGES.UNAUTHORIZED);
+    }
+
+    if (!eventId) {
+      throw new AppError(HttpStatus.BAD_REQUEST, EVENT_MESSAGES.ID_REQUIRED);
+    }
+
+    const result = await this._eventService.createEventPhotoUpload(
+      eventId,
+      photographerId,
+      req.body
+    );
+
+    sendSuccess(
+      res,
+      result,
+      "Event photo upload URL created successfully",
+      HttpStatus.CREATED
+    );
+  }
+
+  async completeEventPhotoUpload(req: Request, res: Response): Promise<void> {
+    const photographerId = req.user?.id;
+    const eventId = req.params.eventId?.toString();
+    const photoId = req.params.photoId?.toString();
+
+    if (!photographerId) {
+      throw new AppError(HttpStatus.UNAUTHORIZED, AUTH_MESSAGES.UNAUTHORIZED);
+    }
+
+    if (!eventId || !photoId) {
+      throw new AppError(
+        HttpStatus.BAD_REQUEST,
+        "Event ID and photo ID are required"
+      );
+    }
+
+    const result = await this._eventService.completeEventPhotoUpload(
+      eventId,
+      photographerId,
+      photoId
+    );
+
+    sendSuccess(res, result, "Event photo uploaded successfully", HttpStatus.OK);
+  }
+
+  async getEventPhotos(req: Request, res: Response): Promise<void> {
+    const photographerId = req.user?.id;
+    const eventId = req.params.eventId?.toString();
+
+    if (!photographerId) {
+      throw new AppError(HttpStatus.UNAUTHORIZED, AUTH_MESSAGES.UNAUTHORIZED);
+    }
+
+    if (!eventId) {
+      throw new AppError(HttpStatus.BAD_REQUEST, EVENT_MESSAGES.ID_REQUIRED);
+    }
+
+    const photos = await this._eventService.getEventPhotos(
+      eventId,
+      photographerId
+    );
+
+    sendSuccess(res, { photos }, EVENT_MESSAGES.PHOTOS_FETCHED);
+  }
+
+  async getPublicEventPhotos(req: Request, res: Response): Promise<void> {
+    const publicId = req.params.publicId?.toString();
+
+    if (!publicId) {
+      throw new AppError(HttpStatus.BAD_REQUEST, EVENT_MESSAGES.ID_REQUIRED);
+    }
+
+    const photos = await this._eventService.getPublicEventPhotos(publicId);
+
+    sendSuccess(res, { photos }, EVENT_MESSAGES.PHOTOS_FETCHED);
+  }
+
+  async findGuestPhotos(req: Request, res: Response): Promise<void> {
+    const publicId = req.params.publicId?.toString();
+
+    if (!publicId) {
+      throw new AppError(HttpStatus.BAD_REQUEST, EVENT_MESSAGES.ID_REQUIRED);
+    }
+
+    if (!req.file) {
+      throw new AppError(
+        HttpStatus.BAD_REQUEST,
+        EVENT_MESSAGES.SELFIE_REQUIRED
+      );
+    }
+
+    const result = await this._eventService.findGuestPhotos(
+      publicId,
+      req.file
+    );
+
+    sendSuccess(res, result, EVENT_MESSAGES.GUEST_SEARCH_COMPLETED);
   }
 }
