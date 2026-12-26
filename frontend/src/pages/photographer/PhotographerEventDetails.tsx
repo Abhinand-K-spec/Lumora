@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import {
   ArrowLeft,
@@ -13,11 +13,22 @@ import {
   QrCode,
   Download,
   Copy,
+  Images,
+  RefreshCw,
+  RotateCcw,
+  Trash2,
+  Upload,
+  X,
 } from "lucide-react";
 import { toast } from "sonner";
-
+import EventPhotoDropzone from "../../components/event/upload/eventPhotoDropZone";
+import { useEventPhotoUpload } from "../../hooks/useEventPhotoUpload";
 import eventService from "../../services/eventService";
-import type { EventItem, EventStatus } from "../../types/event.types";
+import type {
+  EventItem,
+  EventPhoto,
+  EventStatus,
+} from "../../types/event.types";
 import { getErrorMessage } from "../../utils/errorUtils";
 
 const STATUS_STYLES: Record<
@@ -73,6 +84,23 @@ export default function PhotographerEventDetails() {
   const [qrUrl, setQrUrl] = useState("");
   const [qrLoading, setQrLoading] = useState(false);
 
+  const [serverPhotos, setServerPhotos] = useState<EventPhoto[]>([]);
+  const [photosLoading, setPhotosLoading] = useState(false);
+
+  const {
+    photos: localQueue,
+    stats,
+    isUploading,
+    isRetrying,
+    error: uploadError,
+    addPhotos,
+    startUpload,
+    retryFailed,
+    cancelUpload,
+    removePhoto,
+    clearCompleted,
+  } = useEventPhotoUpload(eventId ?? "");
+
   useEffect(() => {
     return () => {
       if (qrUrl) {
@@ -98,9 +126,110 @@ export default function PhotographerEventDetails() {
     }
   }, [eventId]);
 
+  const fetchPhotos = useCallback(
+    async (silent = false) => {
+      if (!eventId) return;
+      try {
+        if (!silent) setPhotosLoading(true);
+        const res = await eventService.getEventPhotos(eventId);
+        setServerPhotos(res.data.data.photos ?? []);
+      } catch (err) {
+        if (!silent) {
+          toast.error(getErrorMessage(err, "Failed to load event photos."));
+        }
+      } finally {
+        if (!silent) setPhotosLoading(false);
+      }
+    },
+    [eventId]
+  );
+
   useEffect(() => {
     void fetchEvent();
-  }, [fetchEvent]);
+    void fetchPhotos();
+  }, [fetchEvent, fetchPhotos]);
+
+  const hasActiveIndexing = useMemo(
+    () =>
+      serverPhotos.some(
+        (p) =>
+          p.uploadStatus === "UPLOADED" &&
+          (p.processingStatus === "PENDING" ||
+            p.processingStatus === "PROCESSING")
+      ),
+    [serverPhotos]
+  );
+
+  const photoAnalytics = useMemo(() => {
+    let uploaded = 0;
+    let indexed = 0;
+    let processing = 0;
+    let failed = 0;
+    let totalFaces = 0;
+
+    for (const photo of serverPhotos) {
+      if (photo.uploadStatus === "UPLOADED") {
+        uploaded += 1;
+      }
+      if (photo.processingStatus === "INDEXED") {
+        indexed += 1;
+        totalFaces += photo.faceCount ?? 0;
+      } else if (
+        photo.processingStatus === "PENDING" ||
+        photo.processingStatus === "PROCESSING"
+      ) {
+        if (photo.uploadStatus === "UPLOADED") {
+          processing += 1;
+        }
+      } else if (photo.processingStatus === "FAILED") {
+        failed += 1;
+      }
+    }
+
+    return {
+      uploaded,
+      indexed,
+      processing,
+      failed,
+      totalFaces,
+    };
+  }, [serverPhotos]);
+
+  useEffect(() => {
+    if (!hasActiveIndexing) return;
+    const timer = window.setInterval(() => {
+      void fetchPhotos(true);
+    }, 4000);
+    return () => window.clearInterval(timer);
+  }, [hasActiveIndexing, fetchPhotos]);
+
+  const handleStartUpload = async () => {
+    const result = await startUpload();
+    if (!result) return;
+    await fetchPhotos(true);
+    if (result.failed === 0) {
+      toast.success(
+        `Uploaded ${result.successful} photo${result.successful === 1 ? "" : "s"}. Face indexing started.`
+      );
+    } else {
+      toast.warning(
+        `Uploaded ${result.successful} of ${result.totalFiles} photos (${result.failed} failed).`
+      );
+    }
+  };
+
+  const handleRetryFailed = async () => {
+    const result = await retryFailed();
+    if (!result) return;
+    await fetchPhotos(true);
+    if (result.failed === 0) {
+      toast.success("All failed uploads recovered successfully.");
+    } else {
+      toast.warning(
+        `Recovered ${result.successful} photos; ${result.failed} still failed.`
+      );
+    }
+  };
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -235,63 +364,273 @@ export default function PhotographerEventDetails() {
         </section>
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          {/* Programs Schedule */}
-          <section className="lg:col-span-7 rounded-2xl border border-white/[0.07] bg-[#101010] p-6 space-y-5">
-            <div className="flex items-center justify-between border-b border-white/[0.08] pb-4">
-              <div>
-                <span className="text-[10px] font-semibold uppercase tracking-[0.2em] text-primary">
-                  Schedule
-                </span>
-                <h2 className="font-heading text-lg text-white mt-0.5">
-                  Event Programs ({event.programs.length})
-                </h2>
+          {/* Left Column: Programs Schedule & Event Photos */}
+          <div className="lg:col-span-7 space-y-6">
+            {/* Programs Schedule */}
+            <section className="rounded-2xl border border-white/[0.07] bg-[#101010] p-6 space-y-5">
+              <div className="flex items-center justify-between border-b border-white/[0.08] pb-4">
+                <div>
+                  <span className="text-[10px] font-semibold uppercase tracking-[0.2em] text-primary">
+                    Schedule
+                  </span>
+                  <h2 className="font-heading text-lg text-white mt-0.5">
+                    Event Programs ({event.programs.length})
+                  </h2>
+                </div>
+                <Layers size={18} className="text-primary/70" />
               </div>
-              <Layers size={18} className="text-primary/70" />
-            </div>
 
-            <div className="space-y-3">
-              {event.programs.map((program, idx) => (
-                <div
-                  key={`${program.name}-${idx}`}
-                  className="rounded-xl border border-white/[0.06] bg-[#070708] p-4 space-y-2"
+              <div className="space-y-3">
+                {event.programs.map((program, idx) => (
+                  <div
+                    key={`${program.name}-${idx}`}
+                    className="rounded-xl border border-white/[0.06] bg-[#070708] p-4 space-y-2"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <h3 className="text-sm font-semibold text-white">
+                        {program.name}
+                      </h3>
+                      <span className="inline-flex items-center gap-1.5 text-xs text-primary">
+                        <CalendarDays size={13} />
+                        {formatDate(program.date)}
+                      </span>
+                    </div>
+
+                    {program.location && (
+                      <div className="flex items-center justify-between gap-2 text-xs text-text-secondary">
+                        <span className="inline-flex items-center gap-1.5">
+                          <MapPin
+                            size={13}
+                            className="text-text-secondary/70 shrink-0"
+                          />
+                          {program.location}
+                        </span>
+
+                        {program.coordinates &&
+                          program.coordinates.length === 2 && (
+                            <a
+                              href={`https://www.google.com/maps?q=${program.coordinates[1]},${program.coordinates[0]}`}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="inline-flex items-center gap-1 text-[11px] text-primary hover:underline shrink-0"
+                            >
+                              Map <ExternalLink size={11} />
+                            </a>
+                          )}
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </section>
+
+            {/* Event Photos & AI Face Indexing */}
+            <section className="rounded-2xl border border-white/[0.07] bg-[#101010] p-6 space-y-5">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-white/[0.08] pb-4">
+                <div>
+                  <span className="text-[10px] font-semibold uppercase tracking-[0.2em] text-primary">
+                    Gallery & AI Indexing
+                  </span>
+                  <h2 className="font-heading text-lg text-white mt-0.5">
+                    Event Photos ({serverPhotos.length})
+                  </h2>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => void fetchPhotos()}
+                  disabled={photosLoading || isUploading || isRetrying}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-white/[0.08] bg-[#070708] px-3 py-2 text-xs text-text-secondary hover:text-white transition cursor-pointer disabled:opacity-50 self-start sm:self-auto"
                 >
-                  <div className="flex items-center justify-between gap-2">
-                    <h3 className="text-sm font-semibold text-white">
-                      {program.name}
-                    </h3>
-                    <span className="inline-flex items-center gap-1.5 text-xs text-primary">
-                      <CalendarDays size={13} />
-                      {formatDate(program.date)}
-                    </span>
+                  <RefreshCw
+                    size={13}
+                    className={photosLoading ? "animate-spin" : ""}
+                  />
+                  Refresh
+                </button>
+              </div>
+
+              <EventPhotoDropzone
+                onAddPhotos={addPhotos}
+                disabled={isUploading || isRetrying}
+              />
+
+              {uploadError && (
+                <p className="rounded-xl border border-red-500/25 bg-red-500/10 px-3.5 py-2.5 text-xs text-red-300">
+                  {uploadError}
+                </p>
+              )}
+
+              {/* Local Upload Queue */}
+              {localQueue.length > 0 && (
+                <div className="rounded-xl border border-white/[0.08] bg-[#070708] p-4 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="text-xs text-white font-medium">
+                      Upload Queue ({stats.completed}/{stats.total} completed
+                      {stats.failed > 0 ? `, ${stats.failed} failed` : ""})
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      {stats.queued > 0 && !isUploading && !isRetrying && (
+                        <button
+                          type="button"
+                          onClick={() => void handleStartUpload()}
+                          className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3 py-1.5 text-xs font-bold text-black hover:bg-primary/90 transition cursor-pointer"
+                        >
+                          <Upload size={12} />
+                          Start Upload ({stats.queued})
+                        </button>
+                      )}
+
+                      {(isUploading || isRetrying) && (
+                        <button
+                          type="button"
+                          onClick={cancelUpload}
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-1.5 text-xs font-medium text-red-300 hover:bg-red-500/20 transition cursor-pointer"
+                        >
+                          <X size={12} />
+                          Cancel
+                        </button>
+                      )}
+
+                      {stats.retryable > 0 && !isUploading && !isRetrying && (
+                        <button
+                          type="button"
+                          onClick={() => void handleRetryFailed()}
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-primary/30 bg-primary/10 px-3 py-1.5 text-xs font-medium text-primary hover:bg-primary/20 transition cursor-pointer"
+                        >
+                          <RotateCcw size={12} />
+                          Retry Failed ({stats.retryable})
+                        </button>
+                      )}
+
+                      {stats.completed > 0 && !isUploading && !isRetrying && (
+                        <button
+                          type="button"
+                          onClick={clearCompleted}
+                          className="inline-flex items-center gap-1 rounded-lg border border-white/[0.08] px-2.5 py-1.5 text-[11px] text-text-secondary hover:text-white transition cursor-pointer"
+                        >
+                          Clear Completed
+                        </button>
+                      )}
+                    </div>
                   </div>
 
-                  {program.location && (
-                    <div className="flex items-center justify-between gap-2 text-xs text-text-secondary">
-                      <span className="inline-flex items-center gap-1.5">
-                        <MapPin
-                          size={13}
-                          className="text-text-secondary/70 shrink-0"
-                        />
-                        {program.location}
-                      </span>
+                  {/* Overall Progress Bar */}
+                  <div className="space-y-1">
+                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/[0.07]">
+                      <div
+                        className="h-full bg-primary transition-all duration-200"
+                        style={{ width: `${stats.overallProgress}%` }}
+                      />
+                    </div>
+                    <p className="text-right text-[10px] text-text-secondary">
+                      {stats.overallProgress}%
+                    </p>
+                  </div>
 
-                      {program.coordinates &&
-                        program.coordinates.length === 2 && (
-                          <a
-                            href={`https://www.google.com/maps?q=${program.coordinates[1]},${program.coordinates[0]}`}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="inline-flex items-center gap-1 text-[11px] text-primary hover:underline shrink-0"
+                  <div className="max-h-56 space-y-2 overflow-y-auto pr-1">
+                    {localQueue.map((item) => (
+                      <div
+                        key={item.id}
+                        className="flex items-center justify-between gap-3 rounded-lg border border-white/[0.06] bg-[#101010] px-3 py-2 text-xs"
+                      >
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate font-medium text-white">
+                            {item.file.name}
+                          </p>
+                          <p className="text-[10px] text-text-secondary">
+                            {item.status === "FAILED"
+                              ? item.error || "Upload failed"
+                              : `${item.status} • ${item.progress}%`}
+                          </p>
+                        </div>
+
+                        {!isUploading && !isRetrying && (
+                          <button
+                            type="button"
+                            onClick={() => removePhoto(item.id)}
+                            aria-label={`Remove ${item.file.name}`}
+                            className="text-text-secondary hover:text-red-400 transition cursor-pointer shrink-0"
                           >
-                            Map <ExternalLink size={11} />
-                          </a>
+                            <Trash2 size={13} />
+                          </button>
                         )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Photo & Indexing Analytics */}
+              {photosLoading && serverPhotos.length === 0 ? (
+                <div className="flex items-center justify-center py-8">
+                  <LoaderCircle
+                    className="animate-spin text-primary"
+                    size={22}
+                  />
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+                    <div className="rounded-xl border border-white/[0.06] bg-[#070708] p-3.5">
+                      <p className="text-[10px] uppercase tracking-wider text-text-secondary">
+                        Uploaded
+                      </p>
+                      <p className="font-heading text-xl text-white mt-1">
+                        {photoAnalytics.uploaded}
+                      </p>
+                    </div>
+                    <div className="rounded-xl border border-emerald-500/20 bg-emerald-500/[0.05] p-3.5">
+                      <p className="text-[10px] uppercase tracking-wider text-emerald-300/80">
+                        Indexed
+                      </p>
+                      <p className="font-heading text-xl text-emerald-300 mt-1">
+                        {photoAnalytics.indexed}
+                      </p>
+                    </div>
+                    <div className="rounded-xl border border-sky-500/20 bg-sky-500/[0.05] p-3.5">
+                      <p className="text-[10px] uppercase tracking-wider text-sky-300/80">
+                        Indexing
+                      </p>
+                      <p className="font-heading text-xl text-sky-300 mt-1">
+                        {photoAnalytics.processing}
+                      </p>
+                    </div>
+                    <div className="rounded-xl border border-red-500/20 bg-red-500/[0.05] p-3.5">
+                      <p className="text-[10px] uppercase tracking-wider text-red-300/80">
+                        Failed
+                      </p>
+                      <p className="font-heading text-xl text-red-300 mt-1">
+                        {photoAnalytics.failed}
+                      </p>
+                    </div>
+                    <div className="col-span-2 sm:col-span-1 rounded-xl border border-primary/20 bg-primary/[0.05] p-3.5">
+                      <p className="text-[10px] uppercase tracking-wider text-primary/80">
+                        Faces
+                      </p>
+                      <p className="font-heading text-xl text-primary mt-1">
+                        {photoAnalytics.totalFaces}
+                      </p>
+                    </div>
+                  </div>
+
+                  {serverPhotos.length === 0 && (
+                    <div className="rounded-xl border border-dashed border-white/10 bg-[#070708] p-5 text-center space-y-1">
+                      <Images size={20} className="mx-auto text-primary/70" />
+                      <p className="text-xs font-medium text-white">
+                        No Event Photos Uploaded Yet
+                      </p>
+                      <p className="text-[11px] text-text-secondary">
+                        Upload high-resolution photos above to begin AI face
+                        indexing.
+                      </p>
                     </div>
                   )}
                 </div>
-              ))}
-            </div>
-          </section>
+              )}
+            </section>
+          </div>
 
           {/* Right Column: Update Event & QR Code */}
           <div className="lg:col-span-5 space-y-6">

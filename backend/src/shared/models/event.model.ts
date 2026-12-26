@@ -100,6 +100,10 @@ eventSchema.index(
 );
 
 eventSchema.index({ photographerId: 1, createdAt: -1 });
+eventSchema.index({
+  userId: 1,
+  createdAt: -1,
+});
 
 const Event = model<IEvent>("Event", eventSchema);
 

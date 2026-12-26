@@ -6,6 +6,8 @@ import { authenticate } from "../../../shared/middlewares/auth.middleware.js";
 import { uploadEventPhoto } from "../../../shared/middlewares/upload.middleware.js";
 import { validate } from "../../../shared/middlewares/validation.middleware.js";
 import {
+  completeBatchEventPhotoUploadSchema,
+  createBatchEventPhotoUploadSchema,
   createEventPhotoUploadSchema,
   createEventSchema,
   updateEventSchema,
@@ -75,6 +77,38 @@ router.get(
   eventController.getEventByBookingId.bind(eventController)
 );
 
+// Client event routes
+
+router.get(
+  "/client",
+  authenticate,
+  eventController.getClientEvents.bind(eventController)
+);
+
+router.get(
+  "/client/:eventId",
+  authenticate,
+  eventController.getClientEventDetails.bind(eventController)
+);
+
+router.get(
+  "/client/:eventId/photos",
+  authenticate,
+  eventController.getClientEventPhotos.bind(eventController)
+);
+
+router.get(
+  "/client/:eventId/qr",
+  authenticate,
+  eventController.generateClientEventQRCode.bind(eventController)
+);
+
+router.get(
+  "/client/:eventId/photos/:photoId/download",
+  authenticate,
+  eventController.getClientEventPhotoDownloadUrl.bind(eventController)
+);
+
 router.get(
   "/:eventId",
   authenticate,
@@ -112,6 +146,29 @@ router.post(
   authenticate,
   eventController.completeEventPhotoUpload.bind(eventController)
 );
+
+router.post(
+  "/:eventId/photos/upload-urls",
+  authenticate,
+  validate(createBatchEventPhotoUploadSchema),
+  eventController.createBatchEventPhotoUpload.bind(eventController)
+);
+
+router.post(
+  "/:eventId/photos/complete-batch",
+  authenticate,
+  validate(completeBatchEventPhotoUploadSchema),
+  eventController.completeBatchEventPhotoUpload.bind(eventController)
+);
+
+router.post(
+  "/:eventId/photos/:photoId/renew-upload-url",
+  authenticate,
+  eventController.renewEventPhotoUploadUrl.bind(
+    eventController
+  )
+);
+
 
 
 export default router;

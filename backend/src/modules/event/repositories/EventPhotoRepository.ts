@@ -2,7 +2,7 @@ import { Types } from "mongoose";
 import EventPhoto from "../../../shared/models/eventPhoto.model.js";
 import type { EventPhotoProcessingStatus, EventPhotoUploadStatus, IEventPhoto } from "../../../shared/interfaces/IEventPhoto.js";
 import { BaseRepository } from "../../../shared/repository/BaseRepository.js";
-import type { IEventPhotoRepository } from "../interfaces/IEventPhotoRepository.js";
+import type { EventPhotoPaginationOptions, IEventPhotoRepository, PaginatedEventPhotos } from "../interfaces/IEventPhotoRepository.js";
 
 export class EventPhotoRepository
   extends BaseRepository<IEventPhoto>
@@ -75,4 +75,77 @@ export class EventPhotoRepository
       { new: true }
     );
   }
+
+  async createMany(
+    photos: Partial<IEventPhoto>[]
+  ): Promise<void> {
+    await this._model.insertMany(photos, {
+      ordered: true,
+    });
+  }
+
+  async findPaginatedByEventId(
+    options: EventPhotoPaginationOptions
+  ): Promise<PaginatedEventPhotos> {
+    const { eventId, cursor, limit } = options;
+  
+    if (!Types.ObjectId.isValid(eventId)) {
+      throw new Error("Invalid event ID");
+    }
+  
+    if (cursor && !Types.ObjectId.isValid(cursor)) {
+      throw new Error("Invalid pagination cursor");
+    }
+  
+    if (!Number.isInteger(limit) || limit < 1 || limit > 100) {
+      throw new Error("Invalid pagination limit");
+    }
+  
+    const filter = {
+      eventId: new Types.ObjectId(eventId),
+      uploadStatus: "UPLOADED" as const,
+      ...(cursor
+        ? {
+            _id: {
+              $lt: new Types.ObjectId(cursor),
+            },
+          }
+        : {}),
+    };
+  
+    const photos = await EventPhoto.find(filter)
+      .sort({ _id: -1 })
+      .limit(limit + 1)
+      .exec();
+  
+    const hasMore = photos.length > limit;
+  
+    if (hasMore) {
+      photos.pop();
+    }
+  
+    const nextCursor = hasMore
+    ? photos[photos.length - 1]?._id?.toString() ?? null
+    : null;
+  
+    return {
+      photos,
+      nextCursor,
+      hasMore,
+    };
+  }
+
+  async countUploadedByEventId(
+    eventId: string
+  ): Promise<number> {
+    if (!Types.ObjectId.isValid(eventId)) {
+      throw new Error("Invalid event ID");
+    }
+  
+    return EventPhoto.countDocuments({
+      eventId: new Types.ObjectId(eventId),
+      uploadStatus: "UPLOADED",
+    }).exec();
+  }
+
 }

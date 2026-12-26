@@ -42,6 +42,7 @@ export interface IR2StorageService {
   verifyObject(
     key: string,
   ): Promise<{ key: string; size: number; contentType: string | undefined }>;
+  getObjectBuffer(key: string): Promise<Buffer>;
   getPublicUrl(key: string): Promise<string>;
   getModerationUrl(key:string):Promise<string>;
   createEventUploadUrl(
@@ -53,9 +54,9 @@ export interface IR2StorageService {
   }>;
   
   verifyEventObject(
-    eventId: string,
-    photoId: string,
+    key: string,
     expectedSize?: number,
+    expectedContentType?: string,
   ): Promise<{
     key: string;
     size: number;
@@ -207,90 +208,123 @@ export class R2StorageService implements IR2StorageService {
     };
   }
   async verifyEventObject(
-    eventId: string,
-    photoId: string,
+    key: string,
     expectedSize?: number,
+    expectedContentType?: string,
   ) {
+    // 1. Validate the storage key
     if (
-      !/^[a-fA-F0-9]{24}$/.test(eventId) ||
-      !/^[a-fA-F0-9]{24}$/.test(photoId)
+      !/^events\/[a-fA-F0-9]{24}\/photos\/[a-fA-F0-9]{24}\.(jpg|png|webp)$/.test(key)
     ) {
       throw new AppError(
         HttpStatus.BAD_REQUEST,
-        "Invalid event or photo ID",
+        "Invalid event photo storage key",
       );
     }
   
-    const extensions = ["jpg", "png", "webp"];
+    try {
+      // 2. Retrieve object metadata directly
+      const result = await r2Client.send(
+        new HeadObjectCommand({
+          Bucket: R2_BUCKET,
+          Key: key,
+        }),
+      );
   
-    for (const extension of extensions) {
-      const key = `events/${eventId}/photos/${photoId}.${extension}`;
-  
-      try {
-        const result = await r2Client.send(
-          new HeadObjectCommand({
-            Bucket: R2_BUCKET,
-            Key: key,
-          }),
+      // 3. Validate the actual uploaded file size
+      if (
+        result.ContentLength == null ||
+        result.ContentLength <= 0 ||
+        result.ContentLength > MAX_EVENT_FILE_SIZE
+      ) {
+        throw new AppError(
+          HttpStatus.BAD_REQUEST,
+          "Invalid event photo size",
         );
+      }
   
-        if (
-          !result.ContentLength ||
-          result.ContentLength <= 0 ||
-          result.ContentLength > MAX_EVENT_FILE_SIZE
-        ) {
-          throw new AppError(
-            HttpStatus.BAD_REQUEST,
-            "Invalid event photo size",
-          );
-        }
+      // 4. Verify the declared file size
+      if (
+        expectedSize !== undefined &&
+        result.ContentLength !== expectedSize
+      ) {
+        throw new AppError(
+          HttpStatus.BAD_REQUEST,
+          "Uploaded file size does not match the declared size",
+        );
+      }
   
-        if (
-          expectedSize !== undefined &&
-          result.ContentLength !== expectedSize
-        ) {
-          throw new AppError(
-            HttpStatus.BAD_REQUEST,
-            "Uploaded file size does not match the declared size",
-          );
-        }
+      // 5. Validate the content type
+      if (
+        !result.ContentType ||
+        !Object.hasOwn(ALLOWED_TYPES, result.ContentType)
+      ) {
+        throw new AppError(
+          HttpStatus.BAD_REQUEST,
+          "Invalid event photo content type",
+        );
+      }
   
-        if (
-          !result.ContentType ||
-          !Object.hasOwn(ALLOWED_TYPES, result.ContentType)
-        ) {
-          throw new AppError(
-            HttpStatus.BAD_REQUEST,
-            "Invalid event photo content type",
-          );
-        }
+      // 6. Verify the declared content type
+      if (
+        expectedContentType !== undefined &&
+        result.ContentType !== expectedContentType
+      ) {
+        throw new AppError(
+          HttpStatus.BAD_REQUEST,
+          "Uploaded content type does not match the declared type",
+        );
+      }
   
-        return {
-          key,
-          size: result.ContentLength,
-          contentType: result.ContentType,
-        };
-      } catch (error) {
-        if (error instanceof AppError) {
-          throw error;
-        }
+      return {
+        key,
+        size: result.ContentLength,
+        contentType: result.ContentType,
+      };
   
-        const statusCode = (
-          error as { $metadata?: { httpStatusCode?: number } }
-        ).$metadata?.httpStatusCode;
-  
-        if (statusCode === 404) {
-          continue;
-        }
-  
+    } catch (error) {
+      if (error instanceof AppError) {
         throw error;
       }
+  
+      const statusCode = (
+        error as {
+          $metadata?: { httpStatusCode?: number };
+        }
+      ).$metadata?.httpStatusCode;
+  
+      if (statusCode === 404) {
+        throw new AppError(
+          HttpStatus.NOT_FOUND,
+          "Uploaded event photo was not found",
+        );
+      }
+  
+      throw error;
+    }
+  }
+  async getObjectBuffer(key: string): Promise<Buffer> {
+    if (!key.trim()) {
+      throw new AppError(
+        HttpStatus.BAD_REQUEST,
+        "Storage key is required",
+      );
     }
   
-    throw new AppError(
-      HttpStatus.NOT_FOUND,
-      "Uploaded event photo was not found",
-    );
+    const command = new GetObjectCommand({
+      Bucket: R2_BUCKET,
+      Key: key,
+    });
+  
+    const response = await r2Client.send(command);
+  
+    if (!response.Body) {
+      throw new Error(`No image data found for storage key: ${key}`);
+    }
+  
+    const imageBytes = await response.Body.transformToByteArray();
+  
+    return Buffer.from(imageBytes);
   }
 }
 

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import {
   Sparkles,
@@ -13,12 +13,19 @@ import {
   AlertCircle,
   ExternalLink,
   Mail,
+  Download,
 } from "lucide-react";
 import { toast } from "sonner";
 
 import eventService from "../../services/eventService";
-import type { EventItem, EventStatus } from "../../types/event.types";
+import type {
+  EventItem,
+  EventPhoto,
+  EventStatus,
+  GuestPhotoMatch,
+} from "../../types/event.types";
 import { getErrorMessage } from "../../utils/errorUtils";
+import GuestSelfieCamera from "../../components/event/SelfieCamera";
 
 const STATUS_DISPLAY: Record<
   EventStatus,
@@ -76,11 +83,29 @@ export default function PublicEventPage() {
   const navigate = useNavigate();
 
   const [event, setEvent] = useState<EventItem | null>(null);
+  const [photos, setPhotos] = useState<EventPhoto[]>([]);
   const [loading, setLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState("");
   const [activeTab, setActiveTab] = useState<"overview" | "highlights">(
     "overview"
   );
+
+  // Guest selfie search modal state
+  const [isSelfieModalOpen, setIsSelfieModalOpen] = useState(false);
+  const [selfieFile, setSelfieFile] = useState<File | null>(null);
+  const [selfiePreview, setSelfiePreview] = useState("");
+  const [searchingPhotos, setSearchingPhotos] = useState(false);
+  const [hasSearched, setHasSearched] = useState(false);
+  const [matches, setMatches] = useState<GuestPhotoMatch[]>([]);
+  const searchRequestRef = useRef(0);
+  const searchInFlightRef = useRef(false);
+  useEffect(() => {
+    return () => {
+      if (selfiePreview) {
+        URL.revokeObjectURL(selfiePreview);
+      }
+    };
+  }, [selfiePreview]);
 
   const fetchPublicEvent = useCallback(async () => {
     if (!publicId) {
@@ -92,8 +117,12 @@ export default function PublicEventPage() {
     try {
       setLoading(true);
       setErrorMessage("");
-      const res = await eventService.getPublicEvent(publicId);
-      setEvent(res.data.data.event);
+      const [eventRes, photosRes] = await Promise.all([
+        eventService.getPublicEvent(publicId),
+        eventService.getPublicEventPhotos(publicId),
+      ]);
+      setEvent(eventRes.data.data.event);
+      setPhotos(photosRes.data.data.photos ?? []);
     } catch (err) {
       setErrorMessage(
         getErrorMessage(err, "This event is unavailable or could not be found.")
@@ -106,6 +135,85 @@ export default function PublicEventPage() {
   useEffect(() => {
     void fetchPublicEvent();
   }, [fetchPublicEvent]);
+
+  const resetSelfie = () => {
+    searchRequestRef.current += 1;
+    searchInFlightRef.current = false;
+
+    setSearchingPhotos(false);
+    setSelfieFile(null);
+    setSelfiePreview("");
+    setHasSearched(false);
+    setMatches([]);
+  };
+
+  const handleSelfieCapture = (file: File) => {
+    resetSelfie();
+
+    setSelfieFile(file);
+    setSelfiePreview(URL.createObjectURL(file));
+  };
+
+  const handleCloseSelfieModal = () => {
+    searchRequestRef.current += 1;
+    searchInFlightRef.current = false;
+    setSearchingPhotos(false);
+    setIsSelfieModalOpen(false);
+  };
+
+  useEffect(() => {
+    return () => {
+      searchRequestRef.current += 1;
+      searchInFlightRef.current = false;
+    };
+  }, [publicId]);
+
+  const handleFindMyPhotos = async () => {
+    if (!publicId || !selfieFile || searchInFlightRef.current) {
+      return;
+    }
+
+    const requestId = ++searchRequestRef.current;
+
+    searchInFlightRef.current = true;
+
+    setSearchingPhotos(true);
+    setHasSearched(false);
+    setMatches([]);
+
+    try {
+      const res = await eventService.findGuestPhotos(publicId, selfieFile);
+
+      if (requestId !== searchRequestRef.current) return;
+
+      const found = res.data.data.matches ?? [];
+
+      setMatches(found);
+      setHasSearched(true);
+
+      if (found.length === 0) {
+        toast.info("No matching photos were found for this selfie.");
+      } else {
+        toast.success(
+          `Found ${found.length} matching photo${
+            found.length === 1 ? "" : "s"
+          }!`
+        );
+        setIsSelfieModalOpen(false);
+      }
+    } catch (err) {
+      if (requestId !== searchRequestRef.current) return;
+
+      toast.error(
+        getErrorMessage(err, "Unable to search photos with this selfie.")
+      );
+    } finally {
+      if (requestId === searchRequestRef.current) {
+        searchInFlightRef.current = false;
+        setSearchingPhotos(false);
+      }
+    }
+  };
 
   if (loading) {
     return (
@@ -164,7 +272,9 @@ export default function PublicEventPage() {
 
             <div className="hidden lg:flex items-center gap-6 text-xs text-text-secondary">
               <span className="inline-flex items-center gap-2">
-                <span className={`h-2 w-2 rounded-full ${statusInfo.dotClass}`} />
+                <span
+                  className={`h-2 w-2 rounded-full ${statusInfo.dotClass}`}
+                />
                 <span className="uppercase tracking-[0.16em] text-[10px] font-semibold">
                   {statusInfo.banner}
                 </span>
@@ -194,7 +304,7 @@ export default function PublicEventPage() {
         {/* Main Content */}
         <main className="mx-auto w-full max-w-6xl lg:px-8 lg:py-10">
           <div className="grid grid-cols-1 lg:grid-cols-12 lg:gap-10 lg:items-start">
-            {/* Left Column: Hero, Welcome, Stats & Desktop Schedule */}
+            {/* Left Column: Hero, Welcome, Stats & Desktop Schedule/Gallery */}
             <div className="lg:col-span-7">
               {/* Hero Identity (without cover image) */}
               <section className="px-5 pt-7 pb-6 lg:px-0 lg:pt-0 lg:pb-8 border-b border-white/[0.06] bg-gradient-to-b from-primary/[0.06] via-transparent to-transparent lg:bg-none">
@@ -210,8 +320,8 @@ export default function PublicEventPage() {
                   )}
                 </div>
 
-                <h1 className="font-heading text-3xl sm:text-4xl lg:text-5xl leading-[1.12] text-white mt-3 lg:mt-4">
-                  {event.name}
+                <h1 className="font-heading  text-3xl sm:text-4xl lg:text-5xl leading-[1.12] text-primary mt-3 lg:mt-4">
+                  {event.name.toUpperCase()}
                 </h1>
 
                 <p className="mt-2.5 text-xs sm:text-sm italic text-text-secondary">
@@ -231,7 +341,7 @@ export default function PublicEventPage() {
                 </div>
 
                 <div className="space-y-2.5">
-                  <h2 className="font-heading text-xl lg:text-2xl text-primary">
+                  <h2 className="font-heading text-xl lg:text-2xl text-terretiary">
                     Welcome to the Celebration
                   </h2>
                   <p className="text-xs sm:text-sm leading-relaxed text-text-secondary max-w-2xl">
@@ -240,14 +350,14 @@ export default function PublicEventPage() {
                   </p>
                 </div>
 
-                {/* Desktop Stats Row (inline on left column) */}
+                {/* Desktop Stats Row */}
                 <div className="hidden lg:grid grid-cols-3 divide-x divide-white/[0.08] rounded-2xl border border-white/[0.07] bg-[#111113] py-5 text-center">
                   <div>
                     <p className="font-heading text-2xl text-white">
-                      {event.programs.length}
+                      {photos.length.toLocaleString()}
                     </p>
                     <p className="text-[10px] uppercase tracking-[0.18em] text-text-secondary/70 mt-1">
-                      Programs
+                      Photos
                     </p>
                   </div>
                   <div>
@@ -266,7 +376,7 @@ export default function PublicEventPage() {
                   </div>
                 </div>
 
-                {/* Desktop Event Programs Schedule (always visible on lg+) */}
+                {/* Desktop Event Programs Schedule */}
                 <div className="hidden lg:block rounded-2xl border border-white/[0.07] bg-[#111113] p-6 space-y-4">
                   <div className="flex items-center justify-between border-b border-white/[0.06] pb-3">
                     <span className="text-[10px] font-semibold uppercase tracking-[0.18em] text-primary">
@@ -327,11 +437,10 @@ export default function PublicEventPage() {
               {/* Primary Gold Card: Find My Photos */}
               <button
                 type="button"
-                onClick={() =>
-                  toast.info(
-                    "AI face matching will be available as soon as photos are uploaded."
-                  )
-                }
+                onClick={() => {
+                  resetSelfie();
+                  setIsSelfieModalOpen(true);
+                }}
                 className="w-full text-left rounded-2xl bg-[#F3C86A] p-5 lg:p-6 text-[#14110B] shadow-lg shadow-primary/10 hover:brightness-105 transition cursor-pointer"
               >
                 <div className="flex items-center justify-between">
@@ -348,7 +457,7 @@ export default function PublicEventPage() {
               </button>
 
               {/* Dark Card: Event Highlights */}
-              <button
+              {/* <button
                 type="button"
                 onClick={() =>
                   setActiveTab((prev) =>
@@ -367,11 +476,11 @@ export default function PublicEventPage() {
                 <p className="text-[11px] sm:text-xs leading-relaxed text-text-secondary mt-1">
                   Access the curated master gallery and view session highlights.
                 </p>
-              </button>
+              </button> */}
 
-              {/* Mobile Expandable Event Schedule / Highlights */}
+              {/* Mobile Expandable Event Schedule */}
               {activeTab === "highlights" && (
-                <div className="lg:hidden rounded-2xl border border-white/[0.08] bg-[#111113] p-4 space-y-3">
+                <div className="lg:hidden rounded-2xl border border-white/[0.08] bg-[#111113] p-4 space-y-4">
                   <div className="flex items-center justify-between">
                     <span className="text-[10px] font-semibold uppercase tracking-[0.18em] text-primary">
                       Event Programs
@@ -414,10 +523,10 @@ export default function PublicEventPage() {
               <div className="lg:hidden grid grid-cols-3 divide-x divide-white/[0.08] border-y border-white/[0.06] py-5 text-center">
                 <div>
                   <p className="font-heading text-lg text-white">
-                    {event.programs.length}
+                    {photos.length.toLocaleString()}
                   </p>
                   <p className="text-[9px] uppercase tracking-[0.18em] text-text-secondary/70 mt-1">
-                    Programs
+                    Photos
                   </p>
                 </div>
                 <div>
@@ -464,8 +573,159 @@ export default function PublicEventPage() {
               </div>
             </div>
           </div>
+
+          {/* Guest Matched Photos Section (shown after successful AI search) */}
+          {hasSearched && matches.length > 0 && (
+            <section className="px-5 pt-8 lg:px-0 lg:pt-10 space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-white/[0.08] pb-4">
+                <div>
+                  <span className="text-[10px] font-semibold uppercase tracking-[0.2em] text-primary">
+                    AI Face Match Results
+                  </span>
+                  <h2 className="font-heading text-xl lg:text-2xl text-white mt-0.5">
+                    Your Photos ({matches.length})
+                  </h2>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    resetSelfie();
+                    setIsSelfieModalOpen(true);
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-primary/30 bg-primary/10 px-3.5 py-2 text-xs font-medium text-primary hover:bg-primary/20 transition self-start sm:self-auto cursor-pointer"
+                >
+                  <ScanFace size={14} />
+                  Search Again
+                </button>
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
+                {matches.map(({ photo, similarity }) => (
+                  <div
+                    key={photo._id}
+                    className="group overflow-hidden rounded-2xl border border-white/[0.08] bg-[#111113]"
+                  >
+                    <div className="relative aspect-square bg-[#070708]">
+                      {photo.imageUrl && (
+                        <img
+                          src={photo.imageUrl}
+                          alt={photo.originalFilename}
+                          loading="lazy"
+                          className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
+                        />
+                      )}
+                      <span className="absolute top-2.5 left-2.5 rounded-full bg-black/75 px-2.5 py-0.5 text-[10px] font-semibold text-primary">
+                        {Math.round(similarity * 100)}% match
+                      </span>
+                    </div>
+
+                    {photo.imageUrl && (
+                      <a
+                        href={photo.imageUrl}
+                        download={photo.originalFilename}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="flex items-center justify-center gap-1.5 py-2.5 text-xs font-medium text-primary hover:bg-white/[0.04] transition"
+                      >
+                        <Download size={13} />
+                        Download Original
+                      </a>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
         </main>
       </div>
+
+      {/* Selfie Search Modal */}
+      {isSelfieModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+          <div className="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-2xl border border-white/[0.08] bg-[#101012] p-6 space-y-5">
+            <div className="flex items-start justify-between gap-3 border-b border-white/[0.06] pb-4">
+              <div>
+                <span className="text-[10px] font-semibold uppercase tracking-[0.2em] text-primary">
+                  AI Face Matching
+                </span>
+                <h3 className="font-heading text-xl text-white mt-0.5">
+                  Find My Photos
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={handleCloseSelfieModal}
+                aria-label="Close selfie search"
+                className="text-text-secondary hover:text-white transition cursor-pointer"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <div className="space-y-4">
+              <GuestSelfieCamera
+                selfiePreview={selfiePreview}
+                searchingPhotos={searchingPhotos}
+                onCapture={handleSelfieCapture}
+                onRetake={resetSelfie}
+                onSearch={() => void handleFindMyPhotos()}
+              />
+
+              {hasSearched && (
+                <div className="space-y-3 pt-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-semibold text-white">
+                      Matched Photos ({matches.length})
+                    </span>
+                  </div>
+
+                  {matches.length === 0 ? (
+                    <p className="rounded-xl border border-white/[0.06] bg-[#070708] p-6 text-center text-xs text-text-secondary">
+                      No matching photos found yet. If the photographer is still
+                      uploading, check back shortly.
+                    </p>
+                  ) : (
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                      {matches.map(({ photo, similarity }) => (
+                        <div
+                          key={photo._id}
+                          className="overflow-hidden rounded-xl border border-white/[0.08] bg-[#070708]"
+                        >
+                          <div className="relative aspect-square bg-[#121215]">
+                            {photo.imageUrl && (
+                              <img
+                                src={photo.imageUrl}
+                                alt={photo.originalFilename}
+                                className="h-full w-full object-cover"
+                              />
+                            )}
+                            <span className="absolute top-2 left-2 rounded-full bg-black/75 px-2 py-0.5 text-[10px] font-semibold text-primary">
+                              {Math.round(similarity * 100)}% match
+                            </span>
+                          </div>
+                          {photo.imageUrl && (
+                            <a
+                              href={photo.imageUrl}
+                              download={photo.originalFilename}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="flex items-center justify-center gap-1.5 py-2 text-[11px] font-medium text-primary hover:bg-white/[0.03] transition"
+                            >
+                              <Download size={12} />
+                              Download
+                            </a>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Footer + Mobile Bottom Nav */}
       <div className="pt-8">

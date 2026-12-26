@@ -38,5 +38,36 @@ export class EventRepository extends BaseRepository<IEvent> implements IEventRep
     
         return result.deletedCount > 0;
       }
-    
+      
+      async findByUserId(userId: string): Promise<IEvent[]> {
+        if (!Types.ObjectId.isValid(userId)) {
+          return [];
+        }
+      
+        return Event.find({
+          userId: new Types.ObjectId(userId),
+        })
+          .populate("photographerId", "name email")
+          .sort({ createdAt: -1 })
+          .exec();
+      }
+
+      async findByIdAndUserId(
+        eventId: string,
+        userId: string
+      ): Promise<IEvent | null> {
+        if (
+          !Types.ObjectId.isValid(eventId) ||
+          !Types.ObjectId.isValid(userId)
+        ) {
+          return null;
+        }
+      
+        return Event.findOne({
+          _id: new Types.ObjectId(eventId),
+          userId: new Types.ObjectId(userId),
+        })
+          .populate("photographerId", "name email")
+          .exec();
+      }
 }

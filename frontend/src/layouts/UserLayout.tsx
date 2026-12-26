@@ -12,6 +12,7 @@ const UserLayout = () => {
     { label: "Feed", path: "/" },
     { label: "Photographers", path: "/photographers" },
     { label: "My Bookings", path: "/bookings" },
+    { label: "My Events", path: "/my-events" },
     { label: "Payments", path: "/payments" },
     { label: "Saved", path: "/saved" },
     { label: "Messages", path: "/messages" },

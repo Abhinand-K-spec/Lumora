@@ -11,4 +11,11 @@ export interface IEventRepository extends IBaseRepository<IEvent>{
     ): Promise<IEvent[]>;
   
     delete(id: string): Promise<boolean>;
+
+    findByUserId(userId: string): Promise<IEvent[]>;
+
+    findByIdAndUserId(
+      eventId: string,
+      userId: string
+    ): Promise<IEvent | null>;
   }

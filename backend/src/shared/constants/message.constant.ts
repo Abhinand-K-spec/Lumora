@@ -133,79 +133,99 @@ export const FEED_MESSAGES = {
   INVALID_CURSOR: "Invalid pagination cursor",
 };
 
-export const BOOKING_MESSAGES ={
-  DATE_INVALID : 'Enter a valid date',
-  BOOKING_NOT_FOUND: 'Booking not found',
-  BOOKING_CREATED :'Booking created successfully',
-  BOOKINGS_FETCHED:'Bookings fetched successfully',
-  BOOKING_STATUS_UPDATED:'Booking status updated successfully'
-}
+export const BOOKING_MESSAGES = {
+  DATE_INVALID: "Enter a valid date",
+  BOOKING_NOT_FOUND: "Booking not found",
+  BOOKING_CREATED: "Booking created successfully",
+  BOOKINGS_FETCHED: "Bookings fetched successfully",
+  BOOKING_STATUS_UPDATED: "Booking status updated successfully",
+};
 
-export const QUOTATION_MESSAGES={
-  NOT_FOUND: 'Quotation not found',
-  INVALID_DISCOUNT:'Invalid discount amount',
-  BOOKING_NOT_ACCEPTED:'Quotation can only create for an accepted booking',
-  NO_QUOTATION_ITEM:'Atleast one quotation item is required',
-  INVALID_DATE:'Date is not valid',
-  DISCOUNT_MUST_NOT_EXCEED:'Discount must be less than subtotal',
-  ADVANCE_MUST_NOT_EXCEED:'Advance amount must be less than subtotal',
-  QUOTATION_DRAFTED:'Quotation draft created successfully',
-  NOT_DRAFTED_QUOTATION:'Quotation is not in draft status',
-  NOT_SENT_QUOTATION:'Quotation is not sent',
-  QUOTATION_STATUS_CHANGED:'Quotation status changed successfully',
-  DATE_EXPIRED:'Date of the quotation is expired',
-  REJECTION_REASON_NEEDED:'Rejection reason is needed',
-  QUOTATION_FETCHED:'Quotation fetched successfully'
-}
+export const QUOTATION_MESSAGES = {
+  NOT_FOUND: "Quotation not found",
+  INVALID_DISCOUNT: "Invalid discount amount",
+  BOOKING_NOT_ACCEPTED: "Quotation can only create for an accepted booking",
+  NO_QUOTATION_ITEM: "Atleast one quotation item is required",
+  INVALID_DATE: "Date is not valid",
+  DISCOUNT_MUST_NOT_EXCEED: "Discount must be less than subtotal",
+  ADVANCE_MUST_NOT_EXCEED: "Advance amount must be less than subtotal",
+  QUOTATION_DRAFTED: "Quotation draft created successfully",
+  NOT_DRAFTED_QUOTATION: "Quotation is not in draft status",
+  NOT_SENT_QUOTATION: "Quotation is not sent",
+  QUOTATION_STATUS_CHANGED: "Quotation status changed successfully",
+  DATE_EXPIRED: "Date of the quotation is expired",
+  REJECTION_REASON_NEEDED: "Rejection reason is needed",
+  QUOTATION_FETCHED: "Quotation fetched successfully",
+};
 
 export const PAYMENT_MESSAGES = {
-  NOT_ACCEPTED_QUOTATION : 'You should accept the quotation before making the payment',
-  INVALID_ADVANCE_AMNT:'Invalid advance amount',
-  NOT_FOUND:'Payment not found',
-  PAYMENT_ALREADY_COMPLETED:'This payment has already completed',
+  NOT_ACCEPTED_QUOTATION:
+    "You should accept the quotation before making the payment",
+  INVALID_ADVANCE_AMNT: "Invalid advance amount",
+  NOT_FOUND: "Payment not found",
+  PAYMENT_ALREADY_COMPLETED: "This payment has already completed",
   CANNOT_VERIFY: `Can't verify this payment`,
-  INVALID_SIGNATURE:'Invalid payment signature',
-  NOT_CAPTURED:'Payment has not captured yet',
-  AMOUNT_MISMATCH:'Payment amount not matching',
-  UNABLE_TO_UPDATE:'Unable to update payment',
-  PAYMENT_ORDER_CREATED:'Payment order created successfully',
-  PAYMENT_VERIFIED:'Payment verified successfully',
-  PAYMENTS_FETCHED:'Payments fetched successfully'
-}
+  INVALID_SIGNATURE: "Invalid payment signature",
+  NOT_CAPTURED: "Payment has not captured yet",
+  AMOUNT_MISMATCH: "Payment amount not matching",
+  UNABLE_TO_UPDATE: "Unable to update payment",
+  PAYMENT_ORDER_CREATED: "Payment order created successfully",
+  PAYMENT_VERIFIED: "Payment verified successfully",
+  PAYMENTS_FETCHED: "Payments fetched successfully",
+};
 
 export const RECIEPT_MESSAGES = {
-  ONLY_IF_SENT:'Reciept only can be send for a successfull payment',
-  RECORDS_NOT_FOUND:"Unable to generate receipt. Required details not found.",
-  
-}
+  ONLY_IF_SENT: "Reciept only can be send for a successfull payment",
+  RECORDS_NOT_FOUND: "Unable to generate receipt. Required details not found.",
+};
 
 export const CONVERSATION_MESSAGES = {
-  NOT_FOUND : 'Cannot find the conversation',
-  INVALID_ID : "Invalid conversation Id",
-  EMPTY_MESSAGE : "Message cannot be empty",
-  LONG_MESSAGE : "Message is too long"
-}
+  NOT_FOUND: "Cannot find the conversation",
+  INVALID_ID: "Invalid conversation Id",
+  EMPTY_MESSAGE: "Message cannot be empty",
+  LONG_MESSAGE: "Message is too long",
+};
 
 export const EVENT_MESSAGES = {
-  NOT_ACCEPTED : "Event can only be created from an accepted booking.",
-  EVENT_EXISTING : "An event has already been created for this booking.",
-  ADVANCE_PAYMENT_NOT_SUCCESS : "Advance payment must be completed before creating an event.",
-  NO_NAME : "Event name is required.",
-  NOT_FOUND : "Event not found.",
-  NOT_AVAILABLE : "This event is no longer available.",
-  UNABLE_TO_UPDATE : "Unable to update event.",
-  EVENT_CREATED : "Event created successfully.",
-  EVENTS_FETCHED :  "Events fetched successfully.",
-  ID_REQUIRED : "Event ID is required.",
-  PUBLIC_EVENT_FETCHED : "Public event fetched successfully.",
-  EVENT_UPDATED : "Event updated successfully.",
-  PHOTOS_UPLOADED : "Event photos uploaded successfully.",
-  PHOTOS_FETCHED : "Event photos fetched successfully.",
-  PHOTO_REQUIRED : "At least one image file is required.",
-  SELFIE_REQUIRED : "Please upload a selfie image.",
-  GUEST_SEARCH_COMPLETED : "Matching photos found successfully.",
-  AI_SERVICE_UNAVAILABLE : "Face matching service is temporarily unavailable."
-}
+  NOT_ACCEPTED: "Event can only be created from an accepted booking.",
+  EVENT_EXISTING: "An event has already been created for this booking.",
+  ADVANCE_PAYMENT_NOT_SUCCESS:
+    "Advance payment must be completed before creating an event.",
+  NO_NAME: "Event name is required.",
+  NOT_FOUND: "Event not found.",
+  NOT_AVAILABLE: "This event is no longer available.",
+  UNABLE_TO_UPDATE: "Unable to update event.",
+  EVENT_CREATED: "Event created successfully.",
+  EVENTS_FETCHED: "Events fetched successfully.",
+  ID_REQUIRED: "Event ID is required.",
+  PUBLIC_EVENT_FETCHED: "Public event fetched successfully.",
+  EVENT_UPDATED: "Event updated successfully.",
+  PHOTOS_UPLOADED: "Event photos uploaded successfully.",
+  PHOTOS_FETCHED: "Event photos fetched successfully.",
+  PHOTO_REQUIRED: "At least one image file is required.",
+  SELFIE_REQUIRED: "Please upload a selfie image.",
+  GUEST_SEARCH_COMPLETED: "Matching photos found successfully.",
+  AI_SERVICE_UNAVAILABLE: "Face matching service is temporarily unavailable.",
+  INVALID_PAGINATION_LIMIT: "Pagination limit must be between 1 and 100",
+
+  INVALID_PAGINATION_CURSOR: "Invalid pagination cursor",
+
+  CLIENT_URL_NOT_CONFIGURED: "Client URL is not configured",
+
+  INVALID_PHOTO_ID: "Invalid photo ID",
+
+  PHOTO_NOT_FOUND: "Event photo not found",
+
+  PHOTO_NOT_AVAILABLE: "Event photo is not available",
+
+  CLIENT_EVENTS_FETCHED: "Client events fetched successfully",
+
+  CLIENT_EVENT_FETCHED: "Client event details fetched successfully",
+
+  CLIENT_EVENT_PHOTOS_FETCHED: "Event photos fetched successfully",
+
+  PHOTO_DOWNLOAD_URL_GENERATED: "Photo download URL generated successfully",
+};
 
 export const AVAILABILITY_MESSAGES = {
   INVALID_MONTH: "Month should be between 1 and 12",
@@ -213,7 +233,8 @@ export const AVAILABILITY_MESSAGES = {
   INVALID_DATE: "Invalid date format",
   DATE_RANGE_INVALID: "End date must be on or after start date",
   OVERLAPPING_BLOCK: "Selected dates overlap an existing blocked range",
-  CONFLICT_WITH_BOOKING: "Cannot block dates that already have confirmed bookings",
+  CONFLICT_WITH_BOOKING:
+    "Cannot block dates that already have confirmed bookings",
   NOT_FOUND: "Availability record not found",
   UNAUTHORIZED: "You are not authorized to manage this availability record",
   DATES_BLOCKED: "Dates blocked successfully",
@@ -275,10 +296,10 @@ export const NOTIFICATION_MESSAGES = {
     WELCOME: "Welcome to Lumora! We're glad to have you here.",
     ACCOUNT_UPDATED: "Your account details have been updated.",
     NEW_NOTIFICATION: "You have a new notification.",
-    NOTIFICATIONS_FETCHED:'Notifications fetched successfully',
-    UNREAD_COUNT_FETCHED:'Unread count fetched successfully',
-    NOTIFICATION_READ:'Notification marked as read',
-    ALL_NOTIFICATION_READ:'Marked all notifications as read'
+    NOTIFICATIONS_FETCHED: "Notifications fetched successfully",
+    UNREAD_COUNT_FETCHED: "Unread count fetched successfully",
+    NOTIFICATION_READ: "Notification marked as read",
+    ALL_NOTIFICATION_READ: "Marked all notifications as read",
   },
 } as const;
 

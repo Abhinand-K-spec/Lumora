@@ -1,4 +1,5 @@
 import api from "../api/axios";
+import { uploadToR2 } from "../utils/R2Upload";
 
 export interface PresignedUploadResponse {
   key: string;
@@ -85,19 +86,7 @@ export const feedService = {
     uploadUrl: string,
     file: File
   ): Promise<void> {
-    const response = await fetch(uploadUrl, {
-      method: "PUT",
-      headers: {
-        "Content-Type": file.type,
-      },
-      body: file,
-    });
-
-    if (!response.ok) {
-      throw new Error(
-        `Direct upload failed with HTTP status ${response.status}`
-      );
-    }
+    await uploadToR2(uploadUrl, file);
   },
 
   async createPost(

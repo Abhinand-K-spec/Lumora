@@ -1,6 +1,6 @@
 import type { Request, Response } from "express";
 
-import type { IEventService } from "../interfaces/IEventService";
+import type { CompleteEventPhotoBatchInput, CreateEventPhotoBatchUploadInput, IEventService } from "../interfaces/IEventService";
 import type { CreateEventDTO,UpdateEventDTO } from "../dtos/createEventDto";
 
 import { sendSuccess } from "../../../shared/utils/response.utils";
@@ -288,4 +288,306 @@ export class EventController {
 
     sendSuccess(res, result, EVENT_MESSAGES.GUEST_SEARCH_COMPLETED);
   }
+
+  async createBatchEventPhotoUpload(
+    req: Request,
+    res: Response
+  ): Promise<void> {
+    const photographerId = req.user?.id;
+  
+    if (!photographerId) {
+      throw new AppError(
+        HttpStatus.UNAUTHORIZED,
+        AUTH_MESSAGES.UNAUTHORIZED
+      );
+    }
+  
+    const eventId = req.params.eventId as string;
+  
+    const data = req.body as CreateEventPhotoBatchUploadInput;
+  
+    const result =
+      await this._eventService.createBatchEventPhotoUpload(
+        eventId,
+        photographerId,
+        data
+      );
+  
+    sendSuccess(
+      res,
+      result,
+      "Event photo upload URLs created successfully",
+      HttpStatus.CREATED
+    );
+  }
+
+  async completeBatchEventPhotoUpload(
+    req: Request,
+    res: Response
+  ): Promise<void> {
+    const photographerId = req.user?.id;
+  
+    if (!photographerId) {
+      throw new AppError(
+        HttpStatus.UNAUTHORIZED,
+        AUTH_MESSAGES.UNAUTHORIZED
+      );
+    }
+  
+    const eventId = req.params.eventId as string;
+  
+    const data = req.body as CompleteEventPhotoBatchInput;
+  
+    const result =
+      await this._eventService.completeBatchEventPhotoUpload(
+        eventId,
+        photographerId,
+        data
+      );
+  
+    sendSuccess(
+      res,
+      result,
+      "Batch photo completion processed successfully",
+      HttpStatus.OK
+    );
+  }
+
+  async renewEventPhotoUploadUrl(
+    req: Request,
+    res: Response
+  ): Promise<void> {
+    const photographerId = req.user?.id;
+  
+    if (!photographerId) {
+      throw new AppError(
+        HttpStatus.UNAUTHORIZED,
+        AUTH_MESSAGES.UNAUTHORIZED
+      );
+    }
+  
+    const eventId = req.params.eventId as string;
+    const photoId = req.params.photoId as string;
+  
+    const result =
+      await this._eventService.renewEventPhotoUploadUrl(
+        eventId,
+        photographerId,
+        photoId
+      );
+  
+    sendSuccess(
+      res,
+      result,
+      result.status === "ALREADY_UPLOADED"
+        ? "Event photo already uploaded"
+        : "Upload URL renewed successfully",
+      HttpStatus.OK
+    );
+  }
+
+  async getClientEvents(
+    req: Request,
+    res: Response
+  ): Promise<void> {
+    const userId = req.user?.id;
+  
+    if (!userId) {
+      throw new AppError(
+        HttpStatus.UNAUTHORIZED,
+        AUTH_MESSAGES.UNAUTHORIZED
+      );
+    }
+  
+    const events =
+      await this._eventService.getClientEvents(userId);
+  
+    sendSuccess(
+      res,
+      { events },
+      EVENT_MESSAGES.CLIENT_EVENTS_FETCHED
+    );
+  }
+
+  async getClientEventDetails(
+    req: Request,
+    res: Response
+  ): Promise<void> {
+    const userId = req.user?.id;
+    const eventId = req.params.eventId?.toString();
+  
+    if (!userId) {
+      throw new AppError(
+        HttpStatus.UNAUTHORIZED,
+        AUTH_MESSAGES.UNAUTHORIZED
+      );
+    }
+  
+    if (!eventId) {
+      throw new AppError(
+        HttpStatus.BAD_REQUEST,
+        EVENT_MESSAGES.ID_REQUIRED
+      );
+    }
+  
+    const result =
+      await this._eventService.getClientEventDetails(
+        eventId,
+        userId
+      );
+  
+    sendSuccess(
+      res,
+      result,
+      EVENT_MESSAGES.CLIENT_EVENT_FETCHED
+    );
+  }
+
+
+  async getClientEventPhotos(
+    req: Request,
+    res: Response
+  ): Promise<void> {
+    const userId = req.user?.id;
+    const eventId = req.params.eventId?.toString();
+  
+    if (!userId) {
+      throw new AppError(
+        HttpStatus.UNAUTHORIZED,
+        AUTH_MESSAGES.UNAUTHORIZED
+      );
+    }
+  
+    if (!eventId) {
+      throw new AppError(
+        HttpStatus.BAD_REQUEST,
+        EVENT_MESSAGES.ID_REQUIRED
+      );
+    }
+  
+    const { cursor, limit } = req.query;
+  
+    if (
+      cursor !== undefined &&
+      (typeof cursor !== "string" || !cursor.trim())
+    ) {
+      throw new AppError(
+        HttpStatus.BAD_REQUEST,
+        EVENT_MESSAGES.INVALID_PAGINATION_CURSOR
+      );
+    }
+  
+    if (
+      limit !== undefined &&
+      (typeof limit !== "string" || !/^\d+$/.test(limit))
+    ) {
+      throw new AppError(
+        HttpStatus.BAD_REQUEST,
+        EVENT_MESSAGES.INVALID_PAGINATION_LIMIT
+      );
+    }
+  
+    const result =
+      await this._eventService.getClientEventPhotos(
+        eventId,
+        userId,
+        {
+          ...(cursor !== undefined && { cursor }),
+          ...(limit !== undefined && {
+            limit: Number(limit),
+          }),
+        }
+      );
+  
+    res.set("Cache-Control", "private, no-store");
+  
+    sendSuccess(
+      res,
+      result,
+      EVENT_MESSAGES.CLIENT_EVENT_PHOTOS_FETCHED
+    );
+  }
+
+  async generateClientEventQRCode(
+    req: Request,
+    res: Response
+  ): Promise<void> {
+    const userId = req.user?.id;
+    const eventId = req.params.eventId?.toString();
+  
+    if (!userId) {
+      throw new AppError(
+        HttpStatus.UNAUTHORIZED,
+        AUTH_MESSAGES.UNAUTHORIZED
+      );
+    }
+  
+    if (!eventId) {
+      throw new AppError(
+        HttpStatus.BAD_REQUEST,
+        EVENT_MESSAGES.ID_REQUIRED
+      );
+    }
+  
+    const qrCode =
+      await this._eventService.generateClientEventQRCode(
+        eventId,
+        userId
+      );
+  
+    res.set({
+      "Content-Type": "image/png",
+      "Content-Disposition": 'inline; filename="event-qr.png"',
+      "Cache-Control": "private, no-store",
+    });
+  
+    res.send(qrCode);
+  }
+
+
+  async getClientEventPhotoDownloadUrl(
+    req: Request,
+    res: Response
+  ): Promise<void> {
+    const userId = req.user?.id;
+    const eventId = req.params.eventId?.toString();
+    const photoId = req.params.photoId?.toString();
+  
+    if (!userId) {
+      throw new AppError(
+        HttpStatus.UNAUTHORIZED,
+        AUTH_MESSAGES.UNAUTHORIZED
+      );
+    }
+  
+    if (!eventId) {
+      throw new AppError(
+        HttpStatus.BAD_REQUEST,
+        EVENT_MESSAGES.ID_REQUIRED
+      );
+    }
+  
+    if (!photoId) {
+      throw new AppError(
+        HttpStatus.BAD_REQUEST,
+        EVENT_MESSAGES.INVALID_PHOTO_ID
+      );
+    }
+  
+    const downloadUrl =
+      await this._eventService.getClientEventPhotoDownloadUrl(
+        eventId,
+        userId,
+        photoId
+      );
+  
+    res.set("Cache-Control", "private, no-store");
+  
+    sendSuccess(
+      res,
+      { downloadUrl },
+      EVENT_MESSAGES.PHOTO_DOWNLOAD_URL_GENERATED
+    );
+  }
+  
 }

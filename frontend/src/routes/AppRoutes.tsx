@@ -34,6 +34,8 @@ import PhotographerEventDetails from "../pages/photographer/PhotographerEventDet
 import PublicEventPage from "../pages/public/PublicEventPage";
 import PhotographerFinancials from "../pages/photographer/PhotographerFinancials";
 import ChatPage from "../pages/chat/ChatPage";
+import MyEvents from "../pages/user/MyEvents";
+import ClientEventDetails from "../pages/user/ClientEventDetails";
 
 const RoleBasedLayout = () => {
   const { user } = useAuth();
@@ -88,16 +90,37 @@ const AppRoutes = () => {
             <Route path="/messages" element={<ChatPage />} />
             <Route path="/profile" element={<ProfileRouteSelector />} />
             <Route path="/photographers" element={<PhotographersList />} />
+            <Route path="/my-events" element={<MyEvents />} />
+
+            <Route
+              path="/my-events/:eventId"
+              element={<ClientEventDetails />}
+            />
             <Route
               path="/photographers/:id"
               element={<PhotographerDetails />}
             />
             <Route path="/feedPostUpload" element={<CreateFeedPost />} />
-            <Route path="/photographer/bookings" element={<PhotographerBookings />} />
-            <Route path="/photographer/booking/:bookingId" element={<BookingDetails/>} />
-            <Route path="/photographer/events" element={<PhotographerEvents />} />
-            <Route path="/photographer/events/:eventId" element={<PhotographerEventDetails />} />
-            <Route path="/photographer/financials" element={<PhotographerFinancials />} />
+            <Route
+              path="/photographer/bookings"
+              element={<PhotographerBookings />}
+            />
+            <Route
+              path="/photographer/booking/:bookingId"
+              element={<BookingDetails />}
+            />
+            <Route
+              path="/photographer/events"
+              element={<PhotographerEvents />}
+            />
+            <Route
+              path="/photographer/events/:eventId"
+              element={<PhotographerEventDetails />}
+            />
+            <Route
+              path="/photographer/financials"
+              element={<PhotographerFinancials />}
+            />
             <Route path="/photographer/chat" element={<ChatPage />} />
           </Route>
         </Route>

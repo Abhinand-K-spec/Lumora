@@ -20,6 +20,25 @@ export const createEventPhotoUploadSchema = z.object({
   fileSize: z.number().int().positive("File size must be greater than 0"),
 });
 
+export const createBatchEventPhotoUploadSchema = z.object({
+  files: z
+    .array(createEventPhotoUploadSchema)
+    .min(1, "At least one photo is required")
+    .max(50, "A maximum of 50 photos is allowed per batch"),
+});
+
+export const completeBatchEventPhotoUploadSchema = z.object({
+  photoIds: z
+    .array(
+      z.string().regex(
+        /^[a-fA-F0-9]{24}$/,
+        "Invalid photo ID"
+      )
+    )
+    .min(1, "At least one photo ID is required")
+    .max(50, "A maximum of 50 photos is allowed per batch"),
+});
+
 export const updateEventSchema = z
   .object({
     name: z

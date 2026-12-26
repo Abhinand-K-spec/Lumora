@@ -225,7 +225,7 @@ export default function PhotographerEvents() {
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
                         <h2 className="font-heading text-lg text-white truncate group-hover:text-primary transition">
-                          {event.name}
+                          {`${event.name.charAt(0).toUpperCase()}${event.name.slice(1)}`}
                         </h2>
                         {event.description && (
                           <p className="text-xs text-text-secondary line-clamp-2 mt-1 leading-relaxed">
