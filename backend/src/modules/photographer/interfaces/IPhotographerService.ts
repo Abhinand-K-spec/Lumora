@@ -6,7 +6,6 @@ import type {
 } from "../../../shared/types/pagination.types";
 import type { IPhotographerApprovalRequest } from "../../../shared/interfaces/IPhotographerApprovalRequest";
 import type {
-  IPhotographer,
   IServiceArea,
 } from "../../../shared/interfaces/IPhotographer";
 

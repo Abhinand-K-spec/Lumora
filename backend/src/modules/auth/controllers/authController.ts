@@ -1,6 +1,5 @@
 import type { Request, Response } from "express";
 import type { IAuthService } from "../interfaces/IAuthService.js";
-import type { ITokenService } from "../interfaces/ITokenService.js";
 import type { RegisterUserDto } from "../dto/RegisterUserDto.js";
 import type { LoginUserDto } from "../dto/LoginUserDto.js";
 import { AppError } from "../../../shared/errors/AppError.js";

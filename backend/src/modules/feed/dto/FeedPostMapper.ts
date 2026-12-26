@@ -29,9 +29,9 @@ export class FeedPostMapper {
         ? doc.photographerId.toString()
         : "";
 
-    const authorId = photographer?.userId
-      ? photographer.userId.toString()
-      : photographerId;
+    // const authorId = photographer?.userId
+    //   ? photographer.userId.toString()
+    //   : photographerId;
 
     const media = Array.isArray(doc.media)
       ? await Promise.all(

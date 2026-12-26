@@ -1,4 +1,4 @@
-import { JwtPayload } from "jsonwebtoken";
+
 
 import type { AuthPayload } from "./authPayload.ts";
 

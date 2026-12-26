@@ -1,4 +1,3 @@
-import { userRole } from "../enums/UserRole.js";
 import { Types } from "mongoose";
 
 export interface IUser {

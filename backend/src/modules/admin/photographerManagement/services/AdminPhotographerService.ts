@@ -1,6 +1,5 @@
 import {
   APPROVAL_MESSAGES,
-  PHOTOGRAPHER_MESSAGES,
 } from "../../../../shared/constants/message.constant.js";
 import { HttpStatus } from "../../../../shared/enums/HTTP.status.code.js";
 import { AppError } from "../../../../shared/errors/AppError.js";

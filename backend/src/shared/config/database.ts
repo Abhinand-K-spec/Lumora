@@ -8,7 +8,7 @@ export const connectDB = async (): Promise<void> => {
 
     console.log("Database connected");
   } catch (error) {
-    console.log("Database connection failed");
+    console.log("Database connection failed",error);
 
     process.exit(1);
   }
